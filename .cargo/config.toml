@@ -1,0 +1,12 @@
+[build]
+target = "avr-atmega328p.json"
+
+[unstable]
+build-std = ["core"]
+
+# Cargo versions before 2021-02-23 won't recognize this: https://github.com/rust-lang/cargo/pull/9175
+[env]
+AVR_CPU_FREQUENCY_HZ = "16_000_000"
+
+[target.'cfg(target_arch = "avr")']
+runner = "avrdude -patmega328p -carduino -P[PORT] -b115200 -D -Uflash:w:target/avr-atmega328p/release/blink.elf:e"
