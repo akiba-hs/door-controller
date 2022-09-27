@@ -5,4 +5,4 @@ build: src
 	cargo build -Z build-std=core --target avr-atmega328p.json --release
 
 terminal:
-	sudo screen /dev/ttyACM0 115200
+	sudo screen /dev/ttyACM0 9600
