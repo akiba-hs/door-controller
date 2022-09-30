@@ -18,11 +18,11 @@ type PinDetect = D2;
 type DoorEngine = Engine<PinDir, PinStep>;
 
 fn rotate_lock() -> RotateParams {
-    RotateParams::new().clockwise().degrees(360)
+    RotateParams::new().clockwise().turns(5)
 }
 
 fn rotate_unlock() -> RotateParams {
-    RotateParams::new().counterclockwise().degrees(360)
+    RotateParams::new().counterclockwise().turns(5)
 }
 
 use ringbuffer::{ConstGenericRingBuffer, RingBufferRead, RingBufferWrite};
