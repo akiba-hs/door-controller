@@ -54,7 +54,7 @@ Build:
     - docker run -v $PWD/artifacts:/artifacts --rm $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA cp image.elf /artifacts/
   artifacts:
     paths:
-      - /artifacts/image.elf
+      - ./artifacts/image.elf
 
 # Here, the goal is to tag the "master" branch as "latest"
 Push latest:
