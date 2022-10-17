@@ -22,11 +22,11 @@ type PinDetect = D5;
 type DoorEngine = Engine<PinDir, PinStep>;
 
 fn rotate_lock() -> RotateParams {
-    RotateParams::new().clockwise().turns(5).speed(EngineSpeed::Medium)
+    RotateParams::new().clockwise().turns(5)
 }
 
 fn rotate_unlock() -> RotateParams {
-    RotateParams::new().counterclockwise().turns(5).speed(EngineSpeed::Medium)
+    RotateParams::new().counterclockwise().turns(5)
 }
 
 pub enum Action {
