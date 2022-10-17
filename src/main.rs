@@ -58,7 +58,7 @@ pub fn serial_println(s: &str) {
 fn run_loop() -> ! {
     *unsafe { &mut RING } = Some(ConstGenericRingBuffer::new());
     perform_action(Action::Lock);
-    let mut is_locked = true;
+    let mut is_locked = false;
     let mut time_to_lock: Option<u32> = None;
     loop {
         let is_closed = PinDetect::is_high();
