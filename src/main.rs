@@ -7,13 +7,17 @@ mod interrupt;
 
 use core::time::Duration;
 use ruduino::{Pin, Register, RegisterBits};
-use ruduino::cores::atmega328p::port::{D2, D3, D4};
+use ruduino::cores::current::port::{D2, D3, D4, D5};
+use ruduino::cores::current::{PCICR, PCMSK2};
 use ruduino::delay::delay_ms;
+use ringbuffer::{ConstGenericRingBuffer, RingBufferRead, RingBufferWrite};
+use ruduino::legacy::serial;
 use crate::engine::{Engine, EngineSpeed, RotateDirection, RotateParams};
 
-type PinStep = D4;
+type PinUnlock = D2;
 type PinDir = D3;
-type PinDetect = D2;
+type PinStep = D4;
+type PinDetect = D5;
 
 type DoorEngine = Engine<PinDir, PinStep>;
 
@@ -24,11 +28,6 @@ fn rotate_lock() -> RotateParams {
 fn rotate_unlock() -> RotateParams {
     RotateParams::new().counterclockwise().turns(5)
 }
-
-use ringbuffer::{ConstGenericRingBuffer, RingBufferRead, RingBufferWrite};
-use ruduino::cores::atmega328p::PCICR;
-use ruduino::cores::atmega328p::PCMSK2;
-use ruduino::legacy::serial;
 
 pub enum Action {
     Lock,
@@ -70,6 +69,10 @@ fn run_loop() -> ! {
         if is_closed && time_to_lock == None {
             serial_println("timer started");
             time_to_lock = Some(3000);
+        }
+        if PinUnlock::is_high() {
+            serial_println("unlock btn pressed");
+            perform_action(Action::Unlock);
         }
         if let Some(action) = unsafe { RING.as_mut() }.unwrap().dequeue() {
             match action {
