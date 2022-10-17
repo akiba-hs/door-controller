@@ -1,6 +1,5 @@
-ARG TARGET_CPU=atmega168pa
-
 FROM rustlang/rust:nightly
+ARG TARGET_CPU=atmega168pa
 WORKDIR /app
 RUN apt update && apt install -y gcc-avr avr-libc
 RUN rustup component add rust-src --toolchain nightly-x86_64-unknown-linux-gnu
