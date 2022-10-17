@@ -10,6 +10,7 @@ stages:
   - build
   - push
   - deploy
+  - release
 
 variables:
   # fill those if you have a proxy in your environment
@@ -29,6 +30,9 @@ before_script:
 
 Build:
   stage: build
+  before_script:
+    # Writing GE_JOB_ID variable to environment file, will need the value in the next stage.
+    - echo GE_JOB_ID=$CI_JOB_ID >> generate_executables.env
   script:
     # fetches the latest image (not failing if image is not found)
     - docker pull $CI_REGISTRY_IMAGE:latest || true
@@ -55,6 +59,9 @@ Build:
   artifacts:
     paths:
       - ./artifacts/image.elf
+    reports:
+      # To ensure we've access to this file in the next stage
+      dotenv: generate_executables.env
 
 # Here, the goal is to tag the "master" branch as "latest"
 Push latest:
@@ -90,3 +97,27 @@ Push tag:
     - docker pull $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
     - docker tag $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA $CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME
     - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_REF_NAME
+
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  script:
+    - echo 'running release_job'
+    - echo 'Previous Job ID is printed below'
+    - echo $GE_JOB_ID
+  # Specifying that this job requires artifacts from the previous job to succeed
+  needs:
+    - job: Build
+      artifacts: true
+  release:
+    name: 'Door Controller Image (ver. $CI_COMMIT_SHORT_SHA)'
+    description: 'Automatic release'
+    # tag_name is a mendatory field and can not be an empty string
+    tag_name: '$CI_COMMIT_SHORT_SHA'
+    assets:
+      links:
+        - name: 'AVR executable'
+          url: 'https://gitlab.com/akiba-hs/door-controller/-/jobs/${GE_JOB_ID}/artifacts/file/artifacts/image.elf'
+  only:
+    # Can be removed if you want to trigger the pipeline for merge request or other branches
+    - master
