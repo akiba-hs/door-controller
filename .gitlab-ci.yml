@@ -22,14 +22,16 @@ variables:
 services:
   - docker:dind
 
-before_script:
-  # docker login asks for the password to be passed through stdin for security
-  # we use $CI_REGISTRY_PASSWORD here which is a special variable provided by GitLab
-  # https://docs.gitlab.com/ce/ci/variables/predefined_variables.html
-  - echo -n $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+.login_script: &login_script
+  before_script:
+    # docker login asks for the password to be passed through stdin for security
+    # we use $CI_REGISTRY_PASSWORD here which is a special variable provided by GitLab
+    # https://docs.gitlab.com/ce/ci/variables/predefined_variables.html
+    - echo -n $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
 
 Build:
   stage: build
+  <<: *login_script 
   script:
     # Writing GE_JOB_ID variable to environment file, will need the value in the next stage.
     - echo GE_JOB_ID=$CI_JOB_ID >> generate_executables.env
@@ -64,6 +66,7 @@ Build:
 
 # Here, the goal is to tag the "master" branch as "latest"
 Push latest:
+  <<: *login_script 
   variables:
     # We are just playing with Docker here. 
     # We do not need GitLab to clone the source code.
@@ -84,6 +87,7 @@ Push latest:
 # Finally, the goal here is to Docker tag any Git tag
 # GitLab will start a new pipeline everytime a Git tag is created, which is pretty awesome
 Push tag:
+  <<: *login_script 
   variables:
     # Again, we do not need the source code here. Just playing with Docker.
     GIT_STRATEGY: none
