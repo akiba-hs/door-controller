@@ -24,7 +24,7 @@ impl<PinDir: Pin, PinStep: Pin> AbstractEngine for Engine<PinDir, PinStep> {
     fn init() {
         PinDir::set_output();
         PinStep::set_output();
-        PinStep::set_high();
+        PinStep::set_low();
         PinDir::set_low();
     }
 
@@ -40,9 +40,9 @@ impl<PinDir: Pin, PinStep: Pin> AbstractEngine for Engine<PinDir, PinStep> {
         let half_impulse_delay = params.impulse_delay.as_micros() as u64 / 2;
 
         for _ in 0..params.steps {
-            PinStep::set_low();
-            delay_us(half_impulse_delay);
             PinStep::set_high();
+            delay_us(half_impulse_delay);
+            PinStep::set_low();
             delay_us(half_impulse_delay);
         }
     }

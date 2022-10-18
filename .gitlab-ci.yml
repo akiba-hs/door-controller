@@ -120,7 +120,7 @@ release:
     assets:
       links:
         - name: 'AVR executable'
-          url: 'https://gitlab.com/akiba-hs/door-controller/-/jobs/${GE_JOB_ID}/artifacts/file/artifacts/image.elf'
+          url: 'https://gitlab.com/akiba-hs/door-controller/-/jobs/${GE_JOB_ID}/artifacts/raw/artifacts/image.elf'
   only:
     # Can be removed if you want to trigger the pipeline for merge request or other branches
     - master
