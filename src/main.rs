@@ -1,152 +1,104 @@
-#![feature(abi_avr_interrupt)]
 #![no_std]
 #![no_main]
 
-mod engine;
-mod interrupt;
+extern crate alloc;
 
+mod engine;
+mod serial;
+
+use core::marker::PhantomData;
 use core::time::Duration;
-use ruduino::{Pin, Register, RegisterBits};
+use lock::{InputSignal, Lock, OutputAction, OutputProcessor, State, StateInspector};
+use ruduino::Pin;
 use ruduino::cores::current::port::{D2, D3, D4, D5};
-use ruduino::cores::current::{PCICR, PCMSK2};
 use ruduino::delay::delay_ms;
-use ringbuffer::{ConstGenericRingBuffer, RingBufferRead, RingBufferWrite};
-use ruduino::legacy::serial;
-use crate::engine::{Engine, EngineSpeed, RotateDirection, RotateParams};
+use crate::engine::{AbstractEngine, Engine, EngineSpeed, RotateDirection, RotateParams};
+use crate::serial::Serial;
 
 type PinUnlock = D2;
 type PinDir = D3;
 type PinStep = D4;
 type PinDetect = D5;
 
-type DoorEngine = Engine<PinDir, PinStep>;
+type LockEngine = Engine<PinDir, PinStep>;
 
-fn rotate_lock() -> RotateParams {
-    RotateParams::new().clockwise().turns(5)
+struct EngineOutput<E: AbstractEngine> {
+    lock_rotation: RotateParams,
+    unlock_rotation: RotateParams,
+    _phantom: PhantomData<E>,
 }
 
-fn rotate_unlock() -> RotateParams {
-    RotateParams::new().counterclockwise().turns(5)
-}
-
-pub enum Action {
-    Lock,
-    Unlock,
-    ResetTimer,
-}
-
-static mut RING: Option<ConstGenericRingBuffer<Action, 8>> = None;
-
-fn perform_action(action: Action) {
-    if let Some(ring) = unsafe { &mut RING } {
-        ring.push(action);
-    }
-}
-
-pub fn serial_print(s: &str) {
-    for b in s.bytes() {
-        serial::transmit(b);
-    }
-}
-
-pub fn serial_println(s: &str) {
-    serial_print(s);
-    serial::transmit(b'\r');
-    serial::transmit(b'\n');
-}
-
-fn run_loop() -> ! {
-    *unsafe { &mut RING } = Some(ConstGenericRingBuffer::new());
-    perform_action(Action::Lock);
-    let mut is_locked = true;
-    let mut time_to_lock: Option<u32> = None;
-    loop {
-        let is_closed = PinDetect::is_high();
-        if !is_closed && time_to_lock.is_some() {
-            serial_println("timer cleared");
-            time_to_lock = None;
+impl<E: AbstractEngine> EngineOutput<E> {
+    pub fn init(init_rotation: RotateParams, lock_rotation: RotateParams, unlock_rotation: RotateParams) -> Self {
+        E::init();
+        E::rotate(&init_rotation);
+        Self {
+            lock_rotation,
+            unlock_rotation,
+            _phantom: PhantomData
         }
-        if is_closed && time_to_lock == None {
-            serial_println("timer started");
-            time_to_lock = Some(3000);
+    }
+}
+
+impl<E: AbstractEngine> OutputProcessor for EngineOutput<E> {
+    fn process(&mut self, action: OutputAction) {
+        match action {
+            OutputAction::Lock => {
+                E::rotate(&self.lock_rotation);
+            }
+            OutputAction::Unlock => {
+                E::rotate(&self.unlock_rotation);
+            }
+            OutputAction::Nop => {}
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Logger<W: core::fmt::Write>(W);
+
+impl<const T: u32, W: core::fmt::Write> Logger<W> {
+    pub fn new(writer: W) -> Self {
+        Self(writer)
+    }
+}
+
+impl<const T: u32, W> StateInspector<T> for Logger<W> {
+    fn process(&mut self, input: InputSignal, old_state: State<T>, new_state: State<T>, output: OutputAction) {
+        writeln!(self.0, "Input({:?}) ====> {:?} -> {:?} ====> Output({:?})", input, old_state, new_state, output).unwrap();
+    }
+}
+
+fn run_loop<const T: u32, OP, SI>(lock: &mut Lock<OP, SI<T>, T>) -> ! {
+    loop {
+        if PinDetect::is_high() {
+            lock.door_closed();
+        } else {
+            lock.door_opened();
         }
         if PinUnlock::is_high() {
-            serial_println("unlock btn pressed");
-            perform_action(Action::Unlock);
+            lock.unlock();
         }
-        if let Some(action) = unsafe { RING.as_mut() }.unwrap().dequeue() {
-            match action {
-                Action::Lock => {
-                    serial_println("-> lock");
-                    if !is_locked {
-                        serial_println("locking");
-                        DoorEngine::rotate(&rotate_lock());
-                        is_locked = true;
-                        time_to_lock = Some(3000);
-                        serial_println("locked");
-                    }
-                },
-                Action::Unlock => {
-                    serial_println("-> unlock");
-                    if is_locked {
-                        serial_println("unlocking");
-                        DoorEngine::rotate(&rotate_unlock());
-                        is_locked = false;
-                        time_to_lock = None;
-                        serial_println("unlocked");
-                    }
-                },
-                Action::ResetTimer => {
-                    serial_println("-> reset timer");
-                    if is_closed {
-                        serial_println("resetting timer");
-                        time_to_lock = Some(3000);
-                    }
-                }
-            }
-        }
-        // read serial
-        if let Some(b) = serial::try_receive() {
+        if let Some(b) = ruduino::legacy::serial::try_receive() {
             if char::from(b) == 'u' {
-                serial_println("received 'u'");
-                perform_action(Action::Unlock);
+                lock.unlock();
             }
         }
-        if let Some(t) = time_to_lock.as_mut() {
-            *t -= 50;
-            if *t == 0 {
-                serial_println("timer is up!");
-                perform_action(Action::Lock);
-                time_to_lock = None;
-            }
-        }
+        lock.tick();
         delay_ms(50);
     }
 }
 
-isr!(PinChangeInterruptRequest2, {
-    perform_action(Action::ResetTimer);
-});
-
 #[no_mangle]
 pub extern fn main() {
-    DoorEngine::init();
     PinDetect::set_input();
+    PinUnlock::set_input();
 
-    //PCICR::set(RegisterBits::new(0b100));
-    //PCMSK2::set(RegisterBits::new(0b100));
-
-
-    const BAUD: u32 = 9600;
-    const UBRR: u16 = (ruduino::config::CPU_FREQUENCY_HZ / 16 / BAUD - 1) as u16;
-
-    serial::Serial::new(UBRR)
-        .character_size(serial::CharacterSize::EightBits)
-        .mode(serial::Mode::Asynchronous)
-        .parity(serial::Parity::Disabled)
-        .stop_bits(serial::StopBits::OneBit)
-        .configure();
-
-
-    run_loop();
+    let init_rot = RotateParams::new().turns(10).clockwise();
+    let lock_rot = RotateParams::new().turns(5).clockwise();
+    let unlock_rot = lock_rot.clone().counterclockwise();
+    let output: EngineOutput<LockEngine> = EngineOutput::init(init_rot, lock_rot, unlock_rot);
+    let logger = Logger::new(Serial::new());
+    let mut lock: Lock<_, _, 100> = Lock::new(output, logger);
+    run_loop(&mut lock);
 }

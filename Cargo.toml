@@ -5,7 +5,7 @@ edition = "2021"
 
 [dependencies]
 ruduino = { git = "https://github.com/avr-rust/ruduino", branch = "master" }
-ringbuffer = { version = "0.8.5", default_features = false }
+lock = { path = "lock" }
 
 [profile.dev]
 panic = "abort"

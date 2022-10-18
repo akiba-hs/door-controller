@@ -6,13 +6,15 @@ RUN rustup component add rust-src --toolchain nightly-x86_64-unknown-linux-gnu
 COPY ${TARGET_CPU}.json ${TARGET_CPU}.json
 COPY .cargo .cargo
 COPY src-stub src
+RUN mkdir -p lock/src && echo "#![no_std]" > lock/src/lib.rs
+COPY lock/Cargo.toml lock/Cargo.toml
 COPY Cargo.toml Cargo.toml
 COPY Cargo.lock Cargo.lock
 
 # Cache deps
-RUN cargo build --release
+RUN cargo build --release --target atmega168pa.json -Z build-std=core
 
 # Actual app
 COPY . /app
-RUN cargo build --release
+RUN cargo build --release --target atmega168pa.json -Z build-std=core
 RUN cp target/${TARGET_CPU}/release/arduino-door-controller.elf image.elf

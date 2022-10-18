@@ -4,9 +4,15 @@ use ruduino::Pin;
 use core::time::Duration;
 use crate::{PinDir, PinStep};
 
+#[derive(Clone)]
 pub enum RotateDirection {
     Clockwise,
     CounterClockwise,
+}
+
+pub trait AbstractEngine {
+    fn init();
+    fn rotate(params: &RotateParams);
 }
 
 pub struct Engine<PinDir: Pin, PinStep: Pin> {
@@ -14,8 +20,8 @@ pub struct Engine<PinDir: Pin, PinStep: Pin> {
     _phantom_step: PhantomData<PinStep>,
 }
 
-impl<PinDir: Pin, PinStep: Pin> Engine<PinDir, PinStep> {
-    pub fn init() {
+impl<PinDir: Pin, PinStep: Pin> AbstractEngine for Engine<PinDir, PinStep> {
+    fn init() {
         PinDir::set_output();
         PinStep::set_output();
         PinStep::set_high();
@@ -25,7 +31,7 @@ impl<PinDir: Pin, PinStep: Pin> Engine<PinDir, PinStep> {
     /// direction - по часовой или против часовой,
     /// steps - на сколько повернуть,
     /// impulse_delay - задержка между шагами (мин 2 мс)
-    pub fn rotate(params: &RotateParams) {
+    fn rotate(params: &RotateParams) {
         match params.direction {
             RotateDirection::Clockwise => PinDir::set_low(),
             RotateDirection::CounterClockwise => PinDir::set_high(),
@@ -58,6 +64,7 @@ impl EngineSpeed {
     }
 }
 
+#[derive(Clone)]
 pub struct RotateParams {
     direction: RotateDirection,
     steps: u32,
