@@ -11,6 +11,7 @@ use ruduino::cores::current::port::{D2, D3, D4, D5};
 use ruduino::delay::delay_ms;
 use crate::engine::{AbstractEngine, Engine, RotateParams};
 use crate::serial::Serial;
+use core::fmt::Write;
 
 type PinUnlock = D2;
 type PinDir = D3;
@@ -52,15 +53,15 @@ impl<E: AbstractEngine> OutputProcessor for EngineOutput<E> {
 }
 
 #[derive(Clone)]
-struct Logger<W: core::fmt::Write>(W);
+struct Logger<W: Write>(W);
 
-impl<W: core::fmt::Write> Logger<W> {
+impl<W: Write> Logger<W> {
     pub fn new(writer: W) -> Self {
         Self(writer)
     }
 }
 
-impl<const T: u32, W: core::fmt::Write> StateInspector<T> for Logger<W> {
+impl<const T: u32, W: Write> StateInspector<T> for Logger<W> {
     fn process(&mut self, input: InputSignal, old_state: State<T>, new_state: State<T>, output: OutputAction) {
         writeln!(self.0, "Input({:?}) ====> {:?} -> {:?} ====> Output({:?})", input, old_state, new_state, output).unwrap();
     }
@@ -88,14 +89,34 @@ fn run_loop<const T: u32, OP: OutputProcessor, SI: StateInspector<T>>(lock: &mut
 
 #[no_mangle]
 pub extern fn main() {
+    let mut serial = Serial::new();
+    writeln!(serial, "Initialization process begins...").unwrap();
+    writeln!(serial, r"
+============================
+      ___  _    _ _
+ / _ \| |  (_) |
+/ /_\ \ | ___| |__   __ _
+|  _  | |/ / | '_ \ / _` |
+| | | |   <| | |_) | (_| |
+\_| |_/_|\_\_|_.__/ \__,_|
+============================
+").unwrap();
+
+    writeln!(serial, "Initializing pins...").unwrap();
     PinDetect::set_input();
     PinUnlock::set_input();
 
+    writeln!(serial, "Initializing engine...").unwrap();
     let init_rot = RotateParams::new().turns(10).clockwise();
     let lock_rot = RotateParams::new().turns(5).clockwise();
     let unlock_rot = lock_rot.clone().counterclockwise();
     let output: EngineOutput<LockEngine> = EngineOutput::init(init_rot, lock_rot, unlock_rot);
+
+    writeln!(serial, "Initializing lock...").unwrap();
     let logger = Logger::new(Serial::new());
     let mut lock: Lock<_, _, 100> = Lock::new(output, logger);
+
+    writeln!(serial, "Initialization done, main loop begins here...").unwrap();
+    writeln!(serial, "-----------------------------------------------------").unwrap();
     run_loop(&mut lock);
 }
