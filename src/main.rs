@@ -17,8 +17,9 @@ type PinUnlock = D2;
 type PinDir = D3;
 type PinStep = D4;
 type PinDetect = D5;
+type PinEnable = D6;
 
-type LockEngine = Engine<PinDir, PinStep>;
+type LockEngine = Engine<PinDir, PinStep, PinEnable>;
 
 struct EngineOutput<E: AbstractEngine> {
     lock_rotation: RotateParams,
