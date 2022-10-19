@@ -108,9 +108,9 @@ pub extern fn main() {
     PinUnlock::set_input();
 
     writeln!(serial, "Initializing engine...").unwrap();
-    let init_rot = RotateParams::new().turns(10).clockwise();
-    let lock_rot = RotateParams::new().turns(5).clockwise();
-    let unlock_rot = lock_rot.clone().counterclockwise();
+    let init_rot = RotateParams::new().turns(10).counterclockwise();
+    let lock_rot = RotateParams::new().turns(10).counterclockwise();
+    let unlock_rot = lock_rot.clone().clockwise();
     let output: EngineOutput<LockEngine> = EngineOutput::init(init_rot, lock_rot, unlock_rot);
 
     writeln!(serial, "Initializing lock...").unwrap();
