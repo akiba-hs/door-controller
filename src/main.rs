@@ -1,18 +1,15 @@
 #![no_std]
 #![no_main]
 
-extern crate alloc;
-
 mod engine;
 mod serial;
 
 use core::marker::PhantomData;
-use core::time::Duration;
 use lock::{InputSignal, Lock, OutputAction, OutputProcessor, State, StateInspector};
 use ruduino::Pin;
 use ruduino::cores::current::port::{D2, D3, D4, D5};
 use ruduino::delay::delay_ms;
-use crate::engine::{AbstractEngine, Engine, EngineSpeed, RotateDirection, RotateParams};
+use crate::engine::{AbstractEngine, Engine, RotateParams};
 use crate::serial::Serial;
 
 type PinUnlock = D2;
@@ -57,19 +54,19 @@ impl<E: AbstractEngine> OutputProcessor for EngineOutput<E> {
 #[derive(Clone)]
 struct Logger<W: core::fmt::Write>(W);
 
-impl<const T: u32, W: core::fmt::Write> Logger<W> {
+impl<W: core::fmt::Write> Logger<W> {
     pub fn new(writer: W) -> Self {
         Self(writer)
     }
 }
 
-impl<const T: u32, W> StateInspector<T> for Logger<W> {
+impl<const T: u32, W: core::fmt::Write> StateInspector<T> for Logger<W> {
     fn process(&mut self, input: InputSignal, old_state: State<T>, new_state: State<T>, output: OutputAction) {
         writeln!(self.0, "Input({:?}) ====> {:?} -> {:?} ====> Output({:?})", input, old_state, new_state, output).unwrap();
     }
 }
 
-fn run_loop<const T: u32, OP, SI>(lock: &mut Lock<OP, SI<T>, T>) -> ! {
+fn run_loop<const T: u32, OP: OutputProcessor, SI: StateInspector<T>>(lock: &mut Lock<OP, SI, T>) -> ! {
     loop {
         if PinDetect::is_high() {
             lock.door_closed();

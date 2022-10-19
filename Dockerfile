@@ -6,10 +6,9 @@ RUN rustup component add rust-src --toolchain nightly-x86_64-unknown-linux-gnu
 COPY ${TARGET_CPU}.json ${TARGET_CPU}.json
 COPY .cargo .cargo
 COPY src-stub src
-RUN mkdir -p lock/src && echo "#![no_std]" > lock/src/lib.rs
-COPY lock/Cargo.toml lock/Cargo.toml
 COPY Cargo.toml Cargo.toml
 COPY Cargo.lock Cargo.lock
+RUN sed -i '/^lock/d' Cargo.toml
 
 # Cache deps
 RUN cargo build --release --target atmega168pa.json -Z build-std=core

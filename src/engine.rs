@@ -2,7 +2,6 @@ use core::marker::PhantomData;
 use ruduino::delay::delay_us;
 use ruduino::Pin;
 use core::time::Duration;
-use crate::{PinDir, PinStep};
 
 #[derive(Clone)]
 pub enum RotateDirection {
