@@ -1,4 +1,4 @@
-FROM rustlang/rust:nightly
+FROM rustlang/rust@sha256:102544a849239fbaef0ab35c4d8f28855984124751174420e92db219aa419095
 ARG TARGET_CPU=atmega168pa
 WORKDIR /app
 RUN apt update && apt install -y gcc-avr avr-libc
