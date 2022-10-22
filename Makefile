@@ -5,4 +5,4 @@ build: src
 	cargo build -Z build-std=core --target ./atmega168pa.json --release
 
 terminal:
-	sudo screen /dev/ttyACM0 9600
+	sudo screen /dev/ttyUSB0 9600

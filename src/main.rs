@@ -7,9 +7,9 @@ mod serial;
 use core::marker::PhantomData;
 use lock::{InputSignal, Lock, OutputAction, OutputProcessor, State, StateInspector};
 use ruduino::Pin;
-use ruduino::cores::current::port::{D2, D3, D4, D5};
+use ruduino::cores::current::port::{D2, D3, D4, D5, D6};
 use ruduino::delay::delay_ms;
-use crate::engine::{AbstractEngine, Engine, RotateParams};
+use crate::engine::{AbstractEngine, Engine, EngineSpeed, RotateParams};
 use crate::serial::Serial;
 use core::fmt::Write;
 
@@ -28,9 +28,7 @@ struct EngineOutput<E: AbstractEngine> {
 }
 
 impl<E: AbstractEngine> EngineOutput<E> {
-    pub fn init(init_rotation: RotateParams, lock_rotation: RotateParams, unlock_rotation: RotateParams) -> Self {
-        E::init();
-        E::rotate(&init_rotation);
+    pub fn init(lock_rotation: RotateParams, unlock_rotation: RotateParams) -> Self {
         Self {
             lock_rotation,
             unlock_rotation,
@@ -64,7 +62,9 @@ impl<W: Write> Logger<W> {
 
 impl<const T: u32, W: Write> StateInspector<T> for Logger<W> {
     fn process(&mut self, input: InputSignal, old_state: State<T>, new_state: State<T>, output: OutputAction) {
-        writeln!(self.0, "Input({:?}) ====> {:?} -> {:?} ====> Output({:?})", input, old_state, new_state, output).unwrap();
+        if old_state != new_state {
+            writeln!(self.0, "Input({:?}) ====> {:?} -> {:?} ====> Output({:?})\r", input, old_state, new_state, output).unwrap();
+        }
     }
 }
 
@@ -91,33 +91,35 @@ fn run_loop<const T: u32, OP: OutputProcessor, SI: StateInspector<T>>(lock: &mut
 #[no_mangle]
 pub extern fn main() {
     let mut serial = Serial::new();
-    writeln!(serial, "Initialization process begins...").unwrap();
-    writeln!(serial, r"
-============================
-      ___  _    _ _
- / _ \| |  (_) |
-/ /_\ \ | ___| |__   __ _
-|  _  | |/ / | '_ \ / _` |
-| | | |   <| | |_) | (_| |
-\_| |_/_|\_\_|_.__/ \__,_|
-============================
-").unwrap();
+    writeln!(serial, "Initialization process begins...\r").unwrap();
+    writeln!(serial, "\r
+============================\r
+      ___  _    _ _\r
+ / _ \\| |  (_) |\r
+/ /_\\ \\ | ___| |__   __ _\r
+|  _  | |/ / | '_ \\ / _` |\r
+| | | |   <| | |_) | (_| |\r
+\\_| |_/_|\\_\\_|_.__/ \\__,_|\r
+============================\r
+\r").unwrap();
 
-    writeln!(serial, "Initializing pins...").unwrap();
+    writeln!(serial, "Initializing pins...\r").unwrap();
     PinDetect::set_input();
     PinUnlock::set_input();
 
-    writeln!(serial, "Initializing engine...").unwrap();
-    let init_rot = RotateParams::new().turns(10).counterclockwise();
-    let lock_rot = RotateParams::new().turns(10).counterclockwise();
+    writeln!(serial, "Initializing engine...\r").unwrap();
+    LockEngine::init();
+    LockEngine::rotate(&RotateParams::new().turns(8).counterclockwise().speed(EngineSpeed::Medium));
+    LockEngine::rotate(&RotateParams::new().turns(5).clockwise().speed(EngineSpeed::Medium));
+    let lock_rot = RotateParams::new().turns(2).counterclockwise().speed(EngineSpeed::Medium);
     let unlock_rot = lock_rot.clone().clockwise();
-    let output: EngineOutput<LockEngine> = EngineOutput::init(init_rot, lock_rot, unlock_rot);
+    let output: EngineOutput<LockEngine> = EngineOutput::init(lock_rot, unlock_rot);
 
-    writeln!(serial, "Initializing lock...").unwrap();
-    let logger = Logger::new(Serial::new());
-    let mut lock: Lock<_, _, 100> = Lock::new(output, logger);
+    writeln!(serial, "Initializing lock...\r").unwrap();
+    let logger = Logger::new(serial.clone());
+    let mut lock: Lock<_, _, 30> = Lock::new(output, logger);
 
-    writeln!(serial, "Initialization done, main loop begins here...").unwrap();
-    writeln!(serial, "-----------------------------------------------------").unwrap();
+    writeln!(serial, "Initialization done, main loop begins here...\r").unwrap();
+    writeln!(serial, "-----------------------------------------------------\r").unwrap();
     run_loop(&mut lock);
 }

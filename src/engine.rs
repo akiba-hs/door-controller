@@ -64,7 +64,7 @@ impl EngineSpeed {
     pub fn as_impulse_delay(&self) -> Duration {
         match self {
             EngineSpeed::Max => Duration::from_millis(2),
-            EngineSpeed::Medium => Duration::from_millis(10),
+            EngineSpeed::Medium => Duration::from_millis(4),
             EngineSpeed::Slow => Duration::from_millis(30),
         }
     }
