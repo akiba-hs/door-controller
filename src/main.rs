@@ -7,17 +7,22 @@ mod serial;
 use core::marker::PhantomData;
 use lock::{InputSignal, Lock, OutputAction, OutputProcessor, State, StateInspector};
 use ruduino::Pin;
-use ruduino::cores::current::port::{D2, D3, D4, D5, D6};
+use ruduino::cores::current::port::{D2, D3, D4, D5, D6, D7, D8, D9, D10};
 use ruduino::delay::delay_ms;
 use crate::engine::{AbstractEngine, Engine, EngineSpeed, RotateParams};
 use crate::serial::Serial;
 use core::fmt::Write;
 
-type PinUnlock = D2;
-type PinDir = D3;
-type PinStep = D4;
-type PinDetect = D5;
-type PinEnable = D6;
+
+type PinDir = D2;
+type PinStep = D3;
+type PinUnlock = D4;
+type PinUserButton = D5;
+type PinDetect = D6;
+type PinEnable = D7;
+type PinBuzzer = D8;
+type PinExt1 = D9;
+type PinExt2 = D10;
 
 type LockEngine = Engine<PinDir, PinStep, PinEnable>;
 
