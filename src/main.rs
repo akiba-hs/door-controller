@@ -4,40 +4,27 @@
 mod engine;
 mod serial;
 
-use core::marker::PhantomData;
+use arduino_hal::delay_ms;
+use arduino_hal::prelude::*;
 use lock::{InputSignal, Lock, OutputAction, OutputProcessor, State, StateInspector};
-use ruduino::Pin;
-use ruduino::cores::current::port::{D2, D3, D4, D5, D6, D7, D8, D9, D10};
-use ruduino::delay::delay_ms;
 use crate::engine::{AbstractEngine, Engine, EngineSpeed, RotateParams};
 use crate::serial::Serial;
 use core::fmt::Write;
 
-
-type PinDir = D2;
-type PinStep = D3;
-type PinUnlock = D4;
-type PinUserButton = D5;
-type PinDetect = D6;
-type PinEnable = D7;
-type PinBuzzer = D8;
-type PinExt1 = D9;
-type PinExt2 = D10;
-
-type LockEngine = Engine<PinDir, PinStep, PinEnable>;
+use panic_halt as _;
 
 struct EngineOutput<E: AbstractEngine> {
     lock_rotation: RotateParams,
     unlock_rotation: RotateParams,
-    _phantom: PhantomData<E>,
+    engine: E,
 }
 
 impl<E: AbstractEngine> EngineOutput<E> {
-    pub fn init(lock_rotation: RotateParams, unlock_rotation: RotateParams) -> Self {
+    pub fn init(lock_rotation: RotateParams, unlock_rotation: RotateParams, engine: E) -> Self {
         Self {
             lock_rotation,
             unlock_rotation,
-            _phantom: PhantomData
+            engine,
         }
     }
 }
@@ -46,10 +33,10 @@ impl<E: AbstractEngine> OutputProcessor for EngineOutput<E> {
     fn process(&mut self, action: OutputAction) {
         match action {
             OutputAction::Lock => {
-                E::rotate(&self.lock_rotation);
+                self.engine.rotate(&self.lock_rotation);
             }
             OutputAction::Unlock => {
-                E::rotate(&self.unlock_rotation);
+                self.engine.rotate(&self.unlock_rotation);
             }
             OutputAction::Nop => {}
         }
@@ -73,28 +60,8 @@ impl<const T: u32, W: Write> StateInspector<T> for Logger<W> {
     }
 }
 
-fn run_loop<const T: u32, OP: OutputProcessor, SI: StateInspector<T>>(lock: &mut Lock<OP, SI, T>) -> ! {
-    loop {
-        if PinDetect::is_high() {
-            lock.door_closed();
-        } else {
-            lock.door_opened();
-        }
-        if PinUnlock::is_high() {
-            lock.unlock();
-        }
-        if let Some(b) = ruduino::legacy::serial::try_receive() {
-            if char::from(b) == 'u' {
-                lock.unlock();
-            }
-        }
-        lock.tick();
-        delay_ms(50);
-    }
-}
-
-#[no_mangle]
-pub extern fn main() {
+#[arduino_hal::entry]
+fn main() -> ! {
     let mut serial = Serial::new();
     writeln!(serial, "Initialization process begins...\r").unwrap();
     writeln!(serial, "\r
@@ -109,16 +76,26 @@ pub extern fn main() {
 \r").unwrap();
 
     writeln!(serial, "Initializing pins...\r").unwrap();
-    PinDetect::set_input();
-    PinUnlock::set_input();
+    let dp = arduino_hal::Peripherals::take().unwrap();
+    let pins = arduino_hal::pins!(dp);
+    let dir = pins.d2.into_output();
+    let step = pins.d3.into_output();
+    let unlock = pins.d4.into_floating_input();
+    let user = pins.d5.into_floating_input();
+    let detect = pins.d6.into_floating_input();
+    let enable = pins.d7.into_output();
+    let buzzer = pins.d8.into_output();
+    let ext1 = pins.d9.into_output();
+    let ext2 = pins.d10.into_output();
 
     writeln!(serial, "Initializing engine...\r").unwrap();
-    LockEngine::init();
-    LockEngine::rotate(&RotateParams::new().turns(8).counterclockwise().speed(EngineSpeed::Medium));
-    LockEngine::rotate(&RotateParams::new().turns(5).clockwise().speed(EngineSpeed::Medium));
+    let mut engine = Engine::new(dir, step, enable);
+    engine.init_pins();
+    engine.rotate(&RotateParams::new().turns(8).counterclockwise().speed(EngineSpeed::Medium));
+    engine.rotate(&RotateParams::new().turns(5).clockwise().speed(EngineSpeed::Medium));
     let lock_rot = RotateParams::new().turns(2).counterclockwise().speed(EngineSpeed::Medium);
     let unlock_rot = lock_rot.clone().clockwise();
-    let output: EngineOutput<LockEngine> = EngineOutput::init(lock_rot, unlock_rot);
+    let output = EngineOutput::init(lock_rot, unlock_rot, engine);
 
     writeln!(serial, "Initializing lock...\r").unwrap();
     let logger = Logger::new(serial.clone());
@@ -126,5 +103,24 @@ pub extern fn main() {
 
     writeln!(serial, "Initialization done, main loop begins here...\r").unwrap();
     writeln!(serial, "-----------------------------------------------------\r").unwrap();
-    run_loop(&mut lock);
+    
+    let mut s = arduino_hal::default_serial!(dp, pins, 9600);
+
+    loop {
+        if detect.is_high() {
+            lock.door_closed();
+        } else {
+            lock.door_opened();
+        }
+        if unlock.is_high() {
+            lock.unlock();
+        }
+        if let Ok(b) = s.read() {
+            if char::from(b) == 'u' {
+                lock.unlock();
+            }
+        }
+        lock.tick();
+        delay_ms(50);
+    }
 }

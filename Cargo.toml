@@ -4,7 +4,9 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-ruduino = { git = "https://github.com/avr-rust/ruduino", branch = "master" }
+panic-halt = "0.2.0"
+embedded-hal = "0.2.3"
+arduino-hal = { git = "https://github.com/rahix/avr-hal", branch = "main", features = ["nano168"] }
 lock = { path = "lock" }
 
 [profile.dev]

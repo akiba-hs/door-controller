@@ -1,7 +1,6 @@
-use core::marker::PhantomData;
-use ruduino::delay::delay_us;
-use ruduino::Pin;
 use core::time::Duration;
+use arduino_hal::delay_us;
+use embedded_hal::digital::v2::OutputPin;
 
 #[derive(Clone)]
 pub enum RotateDirection {
@@ -10,47 +9,50 @@ pub enum RotateDirection {
 }
 
 pub trait AbstractEngine {
-    fn init();
-    fn rotate(params: &RotateParams);
+    fn init_pins(&mut self);
+    fn rotate(&mut self, params: &RotateParams);
 }
 
-pub struct Engine<PinDir: Pin, PinStep: Pin, PinEnable: Pin> {
-    _phantom_dir: PhantomData<PinDir>,
-    _phantom_step: PhantomData<PinStep>,
-    _phantom_enable: PhantomData<PinEnable>,
+pub struct Engine<PinDir: OutputPin, PinStep: OutputPin, PinEnable: OutputPin> {
+    dir: PinDir,
+    step: PinStep,
+    enable: PinEnable,
 }
 
-impl<PinDir: Pin, PinStep: Pin, PinEnable: Pin> AbstractEngine for Engine<PinDir, PinStep, PinEnable> {
-    fn init() {
-        PinDir::set_output();
-        PinStep::set_output();
-        PinEnable::set_output();
-        PinEnable::set_high();
-        PinStep::set_low();
-        PinDir::set_low();
+impl<PinDir: OutputPin, PinStep: OutputPin, PinEnable: OutputPin> Engine<PinDir, PinStep, PinEnable> {
+    pub fn new(dir: PinDir, step: PinStep, enable: PinEnable) -> Self {
+        Self { dir, step, enable }
+    }
+}
+
+impl<PinDir: OutputPin, PinStep: OutputPin, PinEnable: OutputPin> AbstractEngine for Engine<PinDir, PinStep, PinEnable> {
+    fn init_pins(&mut self) {
+        self.enable.set_high();
+        self.step.set_low();
+        self.dir.set_low();
     }
 
     /// direction - по часовой или против часовой,
     /// steps - на сколько повернуть,
     /// impulse_delay - задержка между шагами (мин 2 мс)
-    fn rotate(params: &RotateParams) {
+    fn rotate(&mut self, params: &RotateParams) {
         match params.direction {
-            RotateDirection::Clockwise => PinDir::set_low(),
-            RotateDirection::CounterClockwise => PinDir::set_high(),
-        }
+            RotateDirection::Clockwise => self.dir.set_low(),
+            RotateDirection::CounterClockwise => self.dir.set_high(),
+        };
 
-        let half_impulse_delay = params.impulse_delay.as_micros() as u64 / 2;
+        let half_impulse_delay = params.impulse_delay.as_micros() as u32 / 2;
 
-        PinEnable::set_low();
+        self.enable.set_low();
 
         for _ in 0..params.steps {
-            PinStep::set_high();
+            self.step.set_high();
             delay_us(half_impulse_delay);
-            PinStep::set_low();
+            self.step.set_low();
             delay_us(half_impulse_delay);
         }
 
-        PinEnable::set_high();
+        self.enable.set_high();
     }
 }
 
