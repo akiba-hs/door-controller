@@ -80,8 +80,8 @@ fn main() -> ! {
     let pins = arduino_hal::pins!(dp);
     let dir = pins.d2.into_output();
     let step = pins.d3.into_output();
-    let unlock = pins.d4.into_floating_input();
-    let user = pins.d5.into_floating_input();
+    let user = pins.d4.into_floating_input();
+    let unlock = pins.d5.into_floating_input();
     let detect = pins.d6.into_floating_input();
     let enable = pins.d7.into_output();
     let buzzer = pins.d8.into_output();
