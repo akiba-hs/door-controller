@@ -54,7 +54,8 @@ Build:
       --tag $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
       .
     - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
-    - docker run -v $(pwd)/artifacts:/artifacts --rm $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA cp image.elf /artifacts/
+    - mkdir artifacts
+    - docker run -v $PWD/artifacts:/artifacts --rm $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA cp image.elf /artifacts/
     - pwd
     - ls -la ./artifacts
   artifacts:
