@@ -57,6 +57,7 @@ Build:
     - mkdir ./artifacts
     - docker run --rm $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA cat image.elf > artifacts/image.elf
   artifacts:
+    expire_in: never
     paths:
       - ./artifacts/image.elf
     reports:
