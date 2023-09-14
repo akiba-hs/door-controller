@@ -57,6 +57,8 @@ Build:
       .
     - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
     - docker run -v $PWD/artifacts:/artifacts --rm $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA cp image.elf /artifacts/
+    - pwd
+    - ls -la ./artifacts
   artifacts:
     paths:
       - ./artifacts/image.elf
