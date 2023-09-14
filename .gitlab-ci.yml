@@ -17,8 +17,8 @@ variables:
   no_proxy: ""
 
 # Use this if your GitLab runner does not use socket binding
-services:
-  - docker:dind
+#services:
+#  - docker:dind
 
 .login_script: &login_script
   before_script:
