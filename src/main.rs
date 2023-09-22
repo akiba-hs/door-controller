@@ -80,13 +80,16 @@ fn main() -> ! {
     let pins = arduino_hal::pins!(dp);
     let dir = pins.d2.into_output();
     let step = pins.d3.into_output();
-    let user = pins.d4.into_floating_input();
-    let unlock = pins.d5.into_floating_input();
+    let user = pins.d5.into_floating_input();
+    let unlock = pins.d4.into_floating_input();
     let detect = pins.d6.into_floating_input();
     let enable = pins.d7.into_output();
     let buzzer = pins.d8.into_output();
     let ext1 = pins.d9.into_output();
     let ext2 = pins.d10.into_output();
+
+    // wait for K5
+    while !user.is_high() { }
 
     writeln!(serial, "Initializing engine...\r").unwrap();
     let mut engine = Engine::new(dir, step, enable);
@@ -115,9 +118,18 @@ fn main() -> ! {
         if unlock.is_high() {
             lock.unlock();
         }
-        if let Ok(b) = s.read() {
-            if char::from(b) == 'u' {
-                lock.unlock();
+        if let Ok(b1) = s.read() {
+            if let Ok(b2) = s.read() {
+                if let Ok(b3) = s.read() {
+                    if let Ok(b4) = s.read() {
+                        if char::from(b1) == 'u' &&
+                           char::from(b2) == 'n' &&
+                           char::from(b3) == 'l' &&
+                           char::from(b2) == 'k'  {
+                            lock.unlock();
+                        }
+                    }
+                }
             }
         }
         lock.tick();
