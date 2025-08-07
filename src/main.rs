@@ -82,11 +82,11 @@ fn main() -> ! {
     let step = pins.d3.into_output();
     let user = pins.d4.into_floating_input();
     let unlock = pins.d5.into_floating_input();
-    let detect = pins.d6.into_floating_input();
+    let detect = pins.d9.into_pull_up_input();
     let enable = pins.d7.into_output();
-    let buzzer = pins.d8.into_output();
-    let ext1 = pins.d9.into_output();
-    let ext2 = pins.d10.into_output();
+    // let buzzer = pins.d8.into_output();
+    // let ext1 = pins.d9.into_output();
+    // let ext2 = pins.d10.into_output();
 
     // wait for K5
     while !user.is_high() { }
@@ -110,7 +110,7 @@ fn main() -> ! {
     let mut s = arduino_hal::default_serial!(dp, pins, 9600);
 
     loop {
-        if detect.is_high() {
+        if detect.is_low() {
             lock.door_closed();
         } else {
             lock.door_opened();
