@@ -8,7 +8,7 @@ pub enum InputSignal {
     Tick,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum OutputAction {
     Lock,
     Unlock,
@@ -71,6 +71,8 @@ impl<const T: u32> StateInspector<T> for DefaultStateInspector {
 
 pub struct Lock<OP: OutputProcessor, SI: StateInspector<TICKS_TO_LOCK>, const TICKS_TO_LOCK: u32> {
     current_state: State<TICKS_TO_LOCK>,
+    check_state_1: State<TICKS_TO_LOCK>,
+    check_state_2: State<TICKS_TO_LOCK>,
     output_processor: OP,
     state_inspector: SI,
 }
@@ -79,9 +81,15 @@ impl<OP: OutputProcessor, SI: StateInspector<TICKS_TO_LOCK>, const TICKS_TO_LOCK
     pub fn new(output_processor: OP, state_inspector: SI) -> Lock<OP, SI, TICKS_TO_LOCK> {
         Self {
             current_state: State::Locked,
+            check_state_1: State::Locked,
+            check_state_2: State::Locked,
             output_processor,
             state_inspector,
         }
+    }
+
+    pub fn current_state(&self) -> &State<TICKS_TO_LOCK> {
+        &self.current_state
     }
 
     pub fn inspector(&self) -> &SI {
@@ -93,9 +101,25 @@ impl<OP: OutputProcessor, SI: StateInspector<TICKS_TO_LOCK>, const TICKS_TO_LOCK
     }
 
     fn process_input(&mut self, input: InputSignal) {
-        let (new_state, output_action) = self.current_state.next_state(input);
+        let (mut new_state, mut output_action) = self.current_state.next_state(input);
+        let (new_check_state_1, output_check_action_1) = self.check_state_1.next_state(input);
+        let (new_check_state_2, output_check_action_2) = self.check_state_2.next_state(input);
+        if new_state != new_check_state_1 || new_state != new_check_state_2 {
+            if new_check_state_1 == new_check_state_2 {
+                new_state = new_check_state_1;
+                output_action = output_check_action_1;
+            }
+        }
+        if output_action != output_check_action_1 || output_action != output_check_action_2 {
+            if output_check_action_1 == output_check_action_2 {
+                new_state = new_check_state_1;
+                output_action = output_check_action_1;
+            }
+        }
         self.state_inspector.process(input, self.current_state, new_state, output_action);
         self.current_state = new_state;
+        self.check_state_1 = new_state;
+        self.check_state_2 = new_state;
         self.output_processor.process(output_action);
     }
 

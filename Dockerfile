@@ -14,4 +14,4 @@ RUN cargo build --release
 # Actual app
 COPY . /app
 RUN cargo build --release
-RUN cp target/atmega168pa/release/arduino-door-controller.elf image.elf
+RUN cp target/avr-none/release/arduino-door-controller.elf image.elf

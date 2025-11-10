@@ -5,10 +5,9 @@ mod engine;
 mod serial;
 
 use arduino_hal::delay_ms;
-use arduino_hal::prelude::*;
-use lock::DefaultStateInspector;
-use lock::{InputSignal, Lock, OutputAction, OutputProcessor, State, StateInspector};
+use lock::{DefaultStateInspector, InputSignal, Lock, OutputAction, OutputProcessor, State, StateInspector};
 use crate::engine::{AbstractEngine, Engine, EngineSpeed, RotateParams};
+use crate::serial::Serial;
 use core::fmt::Write;
 
 use panic_halt as _;
@@ -64,6 +63,21 @@ impl<const T: u32, W: Write> StateInspector<T> for Logger<W> {
 fn main() -> ! {
     let dp = arduino_hal::Peripherals::take().unwrap();
     let pins = arduino_hal::pins!(dp);
+    let mut serial = Serial::new(arduino_hal::default_serial!(dp, pins, 9600));
+    writeln!(serial, "Initialization process begins...\r").unwrap();
+    writeln!(serial, "\r
+============================\r
+      ___  _    _ _\r
+ / _ \\| |  (_) |\r
+/ /_\\ \\ | ___| |__   __ _\r
+|  _  | |/ / | '_ \\ / _` |\r
+| | | |   <| | |_) | (_| |\r
+\\_| |_/_|\\_\\_|_.__/ \\__,_|\r
+============================\r
+\r").unwrap();
+
+    writeln!(serial, "Initializing pins...\r").unwrap();
+    
     let dir = pins.d2.into_output();
     let step = pins.d3.into_output();
     let user = pins.d4.into_floating_input();
@@ -77,6 +91,7 @@ fn main() -> ! {
     // wait for K5
     //while !user.is_high() { }
 
+    writeln!(serial, "Initializing engine...\r").unwrap();
     let mut engine = Engine::new(dir, step, enable);
     engine.init_pins();
     engine.rotate(&RotateParams::new().turns(8).counterclockwise().speed(EngineSpeed::Medium));
@@ -85,10 +100,8 @@ fn main() -> ! {
     let unlock_rot = lock_rot.clone().clockwise();
     let output = EngineOutput::init(lock_rot, unlock_rot, engine);
 
-    //let logger = Logger::new(serial.clone());
+    writeln!(serial, "Initializing lock...\r").unwrap();
     let mut lock: Lock<_, _, 30> = Lock::new(output, DefaultStateInspector);
-
-    let mut s = arduino_hal::default_serial!(dp, pins, 9600);
 
     loop {
         if detect.is_low() {
@@ -99,9 +112,11 @@ fn main() -> ! {
         if unlock.is_high() {
             lock.unlock();
         }
-        if let Ok(b1) = s.read() {
-            if char::from(b1) == 'u' {
-                lock.unlock();
+        if let Some(b1) = serial.read() {
+            match char::from(b1){
+                'u' => lock.unlock(),
+                's' => writeln!(serial, "{:?}\r", lock.current_state()).unwrap(),
+                _ => {},
             }
         }
         lock.tick();
