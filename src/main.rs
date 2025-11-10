@@ -6,6 +6,7 @@ mod serial;
 
 use arduino_hal::delay_ms;
 use arduino_hal::prelude::*;
+use lock::DefaultStateInspector;
 use lock::{InputSignal, Lock, OutputAction, OutputProcessor, State, StateInspector};
 use crate::engine::{AbstractEngine, Engine, EngineSpeed, RotateParams};
 use crate::serial::Serial;
@@ -62,20 +63,6 @@ impl<const T: u32, W: Write> StateInspector<T> for Logger<W> {
 
 #[arduino_hal::entry]
 fn main() -> ! {
-    let mut serial = Serial::new();
-    writeln!(serial, "Initialization process begins...\r").unwrap();
-    writeln!(serial, "\r
-============================\r
-      ___  _    _ _\r
- / _ \\| |  (_) |\r
-/ /_\\ \\ | ___| |__   __ _\r
-|  _  | |/ / | '_ \\ / _` |\r
-| | | |   <| | |_) | (_| |\r
-\\_| |_/_|\\_\\_|_.__/ \\__,_|\r
-============================\r
-\r").unwrap();
-
-    writeln!(serial, "Initializing pins...\r").unwrap();
     let dp = arduino_hal::Peripherals::take().unwrap();
     let pins = arduino_hal::pins!(dp);
     let dir = pins.d2.into_output();
@@ -83,15 +70,14 @@ fn main() -> ! {
     let user = pins.d4.into_floating_input();
     let unlock = pins.d5.into_floating_input();
     let detect = pins.d9.into_pull_up_input();
-    let enable = pins.d7.into_output();
+    let enable = pins.d7.into_output_high();
     // let buzzer = pins.d8.into_output();
     // let ext1 = pins.d9.into_output();
     // let ext2 = pins.d10.into_output();
 
     // wait for K5
-    while !user.is_high() { }
+    //while !user.is_high() { }
 
-    writeln!(serial, "Initializing engine...\r").unwrap();
     let mut engine = Engine::new(dir, step, enable);
     engine.init_pins();
     engine.rotate(&RotateParams::new().turns(8).counterclockwise().speed(EngineSpeed::Medium));
@@ -100,13 +86,9 @@ fn main() -> ! {
     let unlock_rot = lock_rot.clone().clockwise();
     let output = EngineOutput::init(lock_rot, unlock_rot, engine);
 
-    writeln!(serial, "Initializing lock...\r").unwrap();
-    let logger = Logger::new(serial.clone());
-    let mut lock: Lock<_, _, 30> = Lock::new(output, logger);
+    //let logger = Logger::new(serial.clone());
+    let mut lock: Lock<_, _, 30> = Lock::new(output, DefaultStateInspector);
 
-    writeln!(serial, "Initialization done, main loop begins here...\r").unwrap();
-    writeln!(serial, "-----------------------------------------------------\r").unwrap();
-    
     let mut s = arduino_hal::default_serial!(dp, pins, 9600);
 
     loop {
@@ -119,17 +101,8 @@ fn main() -> ! {
             lock.unlock();
         }
         if let Ok(b1) = s.read() {
-            if let Ok(b2) = s.read() {
-                if let Ok(b3) = s.read() {
-                    if let Ok(b4) = s.read() {
-                        if char::from(b1) == 'u' &&
-                           char::from(b2) == 'n' &&
-                           char::from(b3) == 'l' &&
-                           char::from(b2) == 'k'  {
-                            lock.unlock();
-                        }
-                    }
-                }
+            if char::from(b1) == 'u' {
+                lock.unlock();
             }
         }
         lock.tick();
