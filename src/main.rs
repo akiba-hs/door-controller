@@ -9,7 +9,6 @@ use arduino_hal::prelude::*;
 use lock::DefaultStateInspector;
 use lock::{InputSignal, Lock, OutputAction, OutputProcessor, State, StateInspector};
 use crate::engine::{AbstractEngine, Engine, EngineSpeed, RotateParams};
-use crate::serial::Serial;
 use core::fmt::Write;
 
 use panic_halt as _;
