@@ -81,7 +81,7 @@ fn main() -> ! {
     let dir = pins.d2.into_output();
     let step = pins.d3.into_output();
     let user = pins.d4.into_floating_input();
-    let unlock = pins.d5.into_floating_input();
+    let unlock = pins.d5.into_pull_up_input();
     let detect = pins.d9.into_pull_up_input();
     let enable = pins.d7.into_output_high();
     // let buzzer = pins.d8.into_output();
